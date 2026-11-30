@@ -105,11 +105,16 @@ app.checkbox[0].check().run()
 assert not app.exception and not app.error
 assert len(app.dataframe[0].value) == 2
 assert any('Clipboard 변경 후 미승인 AI 붙여넣기 정황' in x.label for x in app.expander)
+assert all(x.label not in ('연구별 증거 현황', '수동 확인한 AI 아티팩트') for x in app.expander)
 app.file_uploader[0].upload('fixture.json', json.dumps([
     {'event_type': 'paste_event', 'synthetic': True},
 ]).encode()).run()
 assert app.error and not app.dataframe
-app.radio[0].set_value('기존 연구 자료').run()
+assert app.radio[0].options == ['의심 동작 탐지', '내 PC 실시간']
+app.radio[0].set_value('내 PC 실시간').run()
+assert not app.exception
+
+app = AppTest.from_file(str(Path(__file__).with_name('research_app.py')), default_timeout=30).run()
 assert not app.exception
 for label in app.selectbox[0].options[:-1]:
     app.selectbox[0].select(label).run()
@@ -123,5 +128,10 @@ for seconds in (30, 60, 300):
     app.selectbox[0].set_value(seconds).run()
     assert not app.exception
     assert len(app.dataframe) == 1
+app.radio[0].set_value('실험 증거 검토').run()
+app.file_uploader[0].upload('chrome.jsonl', json.dumps(paste).encode()).run()
+app.checkbox[0].check().run()
+assert not app.exception
+assert {'연구별 증거 현황', '수동 확인한 AI 아티팩트'} <= {x.label for x in app.expander}
 print('PASS: 기존 자료 6종, UTC 변환, 누락값, 출처, 오류/빈 입력, Chrome 로그 연결, 실측 의심 동작, 합성 규칙, 화면 메뉴·시간 범위')
 print('공유 로그 행 수:', counts)
