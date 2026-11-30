@@ -96,16 +96,16 @@ def evidence_area(event):
     return '엔드포인트 · Chrome'
 
 
-def show_detection():
+def show_detection(research_review=False):
     st.subheader('Shadow AI 의심 동작 탐지')
-    st.write('같은 테스트에서 수집한 로그를 모아 미승인 AI 방문과 붙여넣기 정황을 확인합니다.')
+    st.write('같은 세션에서 수집한 로그를 불러와 미승인 AI 방문과 붙여넣기를 확인하세요.')
     uploads = st.file_uploader('관측 로그 추가', type=['json', 'jsonl'], accept_multiple_files=True,
-                               help='같은 실험의 Windows·Chrome·History·DNS/TCP JSON 또는 JSONL을 선택하세요.')
-    unapproved = st.multiselect('이 테스트의 미승인 AI 서비스', sorted(set(HOSTS.values())))
+                               help='Windows·Chrome·History·DNS/TCP JSON 또는 JSONL을 선택하세요.')
+    unapproved = st.multiselect('미승인 AI 서비스', sorted(set(HOSTS.values())))
     seconds = st.selectbox('Clipboard 변경과 붙여넣기 사이의 최대 시간 (초)', [30, 60, 300], index=1)
-    confirmed = st.checkbox('이 파일들은 같은 PC·사용자·실험에서 수집했습니다.')
+    confirmed = st.checkbox('같은 PC와 사용자 세션에서 수집한 로그입니다.')
     if not uploads or not confirmed:
-        st.info('같은 실험의 로그를 추가하고 수집 범위를 확인하세요.')
+        st.info('관측 로그를 추가하고 수집 범위를 확인하세요.')
         return
 
     events = []
@@ -133,6 +133,17 @@ def show_detection():
             st.write(signal)
             st.table([evidence_row(event) for event in evidence])
     st.caption('Clipboard 연결은 시각상 인접한 기록입니다. 내용 일치, 전송·업로드 성공은 이 자료로 판정할 수 없습니다.')
+    if research_review:
+        show_research_review(ordered, len(findings))
+    st.subheader('전체 증거')
+    if ordered:
+        st.dataframe([evidence_row(event) for event in ordered], hide_index=True, width='stretch')
+        st.caption('파일·프로세스·DNS/TCP는 참고 기록입니다.')
+    else:
+        st.info('표시할 관측 기록이 없습니다.')
+
+
+def show_research_review(ordered, finding_count):
     with st.expander('연구별 증거 현황'):
         areas = ['Windows 파일', 'AI 브라우저 방문', '엔드포인트 · Chrome', '네트워크']
         counts = {area: 0 for area in areas}
@@ -141,7 +152,7 @@ def show_detection():
                 'collector_status', 'collector_error', 'experiment_start', 'experiment_stop', 'page_ready',
             ):
                 counts[evidence_area(event)] += 1
-        st.table([{'연구': '탐지 · 상관분석', '현재 자료': f'정황 {len(findings)}건'}] + [
+        st.table([{'연구': '탐지 · 상관분석', '현재 자료': f'정황 {finding_count}건'}] + [
             {'연구': area, '현재 자료': f'관측 {counts[area]}건' if counts[area] else '관측 자료 없음'}
             for area in areas
         ])
@@ -154,9 +165,3 @@ def show_detection():
                 {'근거': '서비스 화면', '수동 확인': response},
             ])
         st.caption('수동 확인은 자동 탐지 건수에 포함하지 않습니다. 저장소 마커만으로 전송 성공을 판단할 수 없습니다.')
-    st.subheader('전체 증거')
-    if ordered:
-        st.dataframe([evidence_row(event) for event in ordered], hide_index=True, width='stretch')
-        st.caption('파일 메타데이터·프로세스·DNS/TCP는 조사 맥락으로 표시합니다. DNS 캐시와 TCP만으로 AI 서비스 방문을 판정하지 않습니다.')
-    else:
-        st.info('표시할 관측 기록이 없습니다.')
